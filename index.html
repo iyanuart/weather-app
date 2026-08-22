@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Weather App (No Key Required)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .weather-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            outline: none;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: #2a5298;
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: #2a5298;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #1e3c72;
+        }
+
+        .weather-info {
+            display: none;
+        }
+
+        .weather-info.active {
+            display: block;
+        }
+
+        .city {
+            font-size: 24px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 10px;
+            text-transform: capitalize;
+        }
+
+        .temp {
+            font-size: 56px;
+            font-weight: bold;
+            color: #1a202c;
+            margin-bottom: 10px;
+        }
+
+        .desc {
+            font-size: 18px;
+            color: #4a5568;
+            text-transform: capitalize;
+            font-weight: 500;
+        }
+
+        .error {
+            color: #e53e3e;
+            margin-top: 15px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .loading {
+            color: #4a5568;
+            margin-top: 15px;
+            display: none;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="weather-card">
+        <div class="search-box">
+            <input type="text" id="city-input" placeholder="Enter any city (e.g., Paris)...">
+            <button id="search-btn">Search</button>
+        </div>
+
+        <div class="loading" id="loading-message">Fetching live data...</div>
+
+        <div class="weather-info" id="weather-info">
+            <div class="city" id="city-name">City Name</div>
+            <div class="temp" id="temperature">0°C</div>
+            <div class="desc" id="description">Clear</div>
+        </div>
+
+        <div class="error" id="error-message">City not found. Please verify spelling.</div>
+    </div>
+
+    <script>
+        const searchBtn = document.getElementById('search-btn');
+        const cityInput = document.getElementById('city-input');
+        const weatherInfo = document.getElementById('weather-info');
+        const errorMessage = document.getElementById('error-message');
+        const loadingMessage = document.getElementById('loading-message');
+
+        const cityName = document.getElementById('city-name');
+        const temperature = document.getElementById('temperature');
+        const description = document.getElementById('description');
+
+        // Open-Meteo relies on WMO weather codes. This maps codes to readable text.
+        function getWeatherDescription(code) {
+            const codes = {
+                0: "Clear sky",
+                1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+                45: "Fog", 48: "Depositing rime fog",
+                51: "Light drizzle", 53: "Moderate drizzle", 55: "Dense drizzle",
+                61: "Slight rain", 63: "Moderate rain", 65: "Heavy rain",
+                71: "Slight snow fall", 73: "Moderate snow fall", 75: "Heavy snow fall",
+                77: "Snow grains",
+                80: "Slight rain showers", 81: "Moderate rain showers", 82: "Violent rain showers",
+                85: "Slight snow showers", 86: "Heavy snow showers",
+                95: "Thunderstorm", 96: "Thunderstorm with slight hail", 99: "Thunderstorm with heavy hail"
+            };
+            return codes[code] || "Unknown weather conditions";
+        }
+
+        async function fetchWeather() {
+            const city = cityInput.value.trim();
+            if (!city) return;
+
+            // Reset UI states
+            weatherInfo.classList.remove('active');
+            errorMessage.style.display = 'none';
+            loadingMessage.style.display = 'block';
+
+            try {
+                // Step 1: Translate city name to Latitude & Longitude using geocoding API
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+                const geoResponse = await fetch(geoUrl);
+                const geoData = await geoResponse.json();
+
+                if (!geoData.results || geoData.results.length === 0) {
+                    throw new Error("City coordinates not found");
+                }
+
+                const location = geoData.results[0];
+                const lat = location.latitude;
+                const lon = location.longitude;
+                const structuredName = `${location.name}, ${location.country_code.toUpperCase()}`;
+
+                // Step 2: Fetch actual weather values using coordinates
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`;
+                const weatherResponse = await fetch(weatherUrl);
+                const weatherData = await weatherResponse.json();
+
+                if (!weatherData.current_weather) {
+                    throw new Error("Weather data not available");
+                }
+
+                // Step 3: Display results
+                cityName.innerText = structuredName;
+                temperature.innerText = `${Math.round(weatherData.current_weather.temperature)}°C`;
+                description.innerText = getWeatherDescription(weatherData.current_weather.weathercode);
+
+                loadingMessage.style.display = 'none';
+                weatherInfo.classList.add('active');
+            } catch (error) {
+                loadingMessage.style.display = 'none';
+                errorMessage.style.display = 'block';
+            }
+        }
+
+        searchBtn.addEventListener('click', fetchWeather);
+        cityInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') fetchWeather();
+        });
+    </script>
+</body>
+</html>

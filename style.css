@@ -1,0 +1,22 @@
+
+body{
+  background-image: url(images/jonathan-bowers-BqKdvJ8a5TI-unsplash.jpg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  display: flex;
+  justify-content: center;
+}
+body,html{
+  overflow-x: hidden !important;
+}
+@media screen and (max-width: 475px) {
+ body,html{
+  overflow: hidden !important;
+ }
+  #display{
+    
+    display: flex;
+    justify-content: center;
+  }
+  
+}
